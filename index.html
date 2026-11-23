@@ -77,6 +77,105 @@
   .withdraw-link { text-align: center; margin: 22px 0 8px; }
   button.linklike { width: auto; background: none; border: 0; padding: 6px; color: var(--muted); font-size: 13px; font-weight: 400; text-decoration: underline; }
   button.danger { background: var(--err); color: #fff; }
+
+  /* ---- 検査結果 (項目ごと) ---- */
+  :root { --neg: #2f8a8f; --mid: #e0b521; --pos: #d9412f; --hi: #c2321f; --lo: #1062B0; --band: #dcefe9; --track: #eceff2; }
+  .lbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; margin: -20px -16px 0;
+          padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); background: #fff; border-bottom: 1px solid var(--line); }
+  .lbar .lback { width: 40px; height: 36px; padding: 0; background: none; color: var(--pos); font-size: 30px; line-height: 1; font-weight: 400; }
+  .lbar h1 { flex: 1; margin: 0 40px 0 0; text-align: center; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lhead { padding: 16px 2px 6px; }
+  .ldate { font-size: 17px; font-weight: 700; }
+  .lsub { font-size: 13px; color: var(--muted); }
+  .lsum { margin-top: 8px; font-size: 14px; }
+  .segctl { display: flex; margin-top: 12px; border: 1px solid var(--brand); border-radius: 8px; overflow: hidden; }
+  .segctl button { flex: 1; border-radius: 0; background: #fff; color: var(--brand); padding: 8px; font-size: 14px; }
+  .segctl button.on { background: var(--brand); color: #fff; }
+  .lsec { margin-top: 18px; }
+  .lsec-title { font-size: 14px; color: var(--muted); font-weight: 600; margin: 0; padding: 8px 4px; background: var(--soft); border-radius: 6px 6px 0 0; }
+  .lsec-note { font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
+  .lbox { border-bottom: 1px solid var(--line); }
+  .lrow { position: relative; display: block; width: 100%; text-align: left; background: #fff; color: var(--fg); font-weight: 400;
+          border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 26px 12px 4px; }
+  .lbox .lrow:first-child { border-top: 0; }
+  .lrow:active { background: var(--soft); }
+  .lrow .chev { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: #a3abb4; font-size: 22px; }
+  .lrow.allergen { display: flex; align-items: center; gap: 10px; }
+  .lmain { flex: 1; min-width: 0; }
+  .ltop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .lname { font-size: 16px; font-weight: 600; }
+  .lval { display: flex; align-items: baseline; gap: 4px; flex-shrink: 0; }
+  .lval .num { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 12px; color: var(--muted); }
+  .ref { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; border: 1px solid; line-height: 1.5; }
+  .tag.hi { color: var(--hi); border-color: var(--hi); }
+  .tag.lo { color: var(--lo); border-color: var(--lo); }
+  .chip { display: inline-block; font-size: 14px; font-weight: 600; padding: 1px 10px; border-radius: 999px; background: var(--soft); }
+  .chip.abn { background: #fde8e5; color: var(--hi); }
+  .chip.big { font-size: 20px; padding: 2px 16px; }
+  /* 基準範囲バー */
+  .rbar { margin-top: 8px; }
+  .rbar .track { position: relative; height: 6px; border-radius: 3px; background: var(--track); }
+  .rbar .band { position: absolute; top: 0; bottom: 0; background: var(--band); border-left: 2px solid #fff; border-right: 2px solid #fff; }
+  .rbar .dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 3px solid var(--neg); }
+  .rbar .dot.hi { border-color: var(--hi); } .rbar .dot.lo { border-color: var(--lo); }
+  .rlabels { position: relative; height: 16px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-top: 3px; }
+  .rlabels .mid { position: absolute; transform: translateX(-50%); }
+  .rbar.large .track { height: 8px; } .rbar.large .dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  /* アレルゲンのバー (陰性 / 判定保留 / 陽性) */
+  .abar { position: relative; padding-top: 26px; margin-top: 4px; }
+  .alabels { position: relative; height: 16px; font-size: 12px; color: var(--muted); }
+  .alabels .neg { position: absolute; left: 0; } .alabels .pos { position: absolute; left: 47%; }
+  .atrack { position: relative; display: flex; gap: 2px; height: 6px; margin-top: 2px; }
+  .atrack .seg { height: 100%; } .atrack .s0 { flex: 0 0 25%; background: var(--neg); border-radius: 3px 0 0 3px; }
+  .atrack .s1 { flex: 0 0 21%; background: var(--mid); } .atrack .s2 { flex: 1; background: var(--pos); border-radius: 0 3px 3px 0; }
+  .abar .dot { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 3px solid #333; }
+  .abar .bubble { position: absolute; top: 0; transform: translateX(-50%); font-size: 12px; padding: 0 7px; border: 1px solid #b8bec5;
+                  border-radius: 10px; background: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cls { flex-shrink: 0; width: 52px; text-align: center; }
+  .cls-label { font-size: 13px; font-weight: 600; }
+  .cls-num { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
+             font-size: 18px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .cls-num.sm { width: 26px; height: 26px; font-size: 14px; margin: 0; }
+  .c-neg { background: var(--neg); } .c-mid { background: var(--mid); color: #3b2f00; } .c-pos { background: var(--pos); }
+  .specimen { font-size: 12px; color: var(--muted); margin: 14px 4px 0; }
+  .ldisc { margin: 20px 0 14px; padding: 12px 4px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .ldisc p { margin: 0 0 4px; }
+  .pdfbtn { margin-top: 0; }
+  /* 項目の画面 */
+  .icur { padding: 16px 2px 4px; }
+  .ival { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 2px; }
+  .ival .num { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .ival .unit { font-size: 14px; }
+  .iarow { display: flex; align-items: center; gap: 12px; }
+  .isec { margin-top: 22px; }
+  .isec-title { font-size: 16px; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .isub { font-size: 14px; margin: 14px 0 4px; }
+  .isec p { font-size: 15px; }
+  .igroup { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 10px; margin-bottom: 8px; }
+  .htable, .ctable { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .htable th, .htable td, .ctable th, .ctable td { text-align: left; padding: 7px 4px; border-top: 1px solid var(--soft); font-weight: 400; }
+  .htable th { color: var(--muted); width: 45%; }
+  .htable td { font-variant-numeric: tabular-nums; }
+  .ctable th { width: 44px; }
+  .ctable tr.here td { font-weight: 700; }
+  .trend { position: relative; margin: 0; }
+  .trend svg { display: block; width: 100%; height: auto; }
+  .trend .tband { fill: var(--band); }
+  .trend .tbase { stroke: #c9ced3; stroke-width: 1; }
+  .trend .tline { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; }
+  .trend .tpt { fill: var(--brand); stroke: #fff; stroke-width: 2; }
+  .trend .tpt.abn { fill: var(--hi); }
+  .trend .thit { fill: transparent; cursor: pointer; outline: none; }
+  .trend .tax { font-size: 11px; fill: var(--muted); }
+  .trend .tval { font-size: 13px; font-weight: 700; fill: var(--fg); }
+  .ttip { position: absolute; transform: translate(-50%, -130%); background: #1d2530; color: #fff; font-size: 12px; padding: 4px 8px;
+          border-radius: 6px; white-space: nowrap; pointer-events: none; }
+  .tcap { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  body.in-lab .brand { display: none; }
+  body.in-lab main { padding-top: 0; }
+  .tcap .swatch { width: 14px; height: 10px; background: var(--band); border-radius: 2px; }
 </style>
 </head>
 <body>
@@ -86,12 +185,13 @@
 
   <section id="consent" class="card" hidden>
     <h2>マイページのご利用にあたって</h2>
-    <p class="muted">（2026年9月16日版）</p>
+    <p class="muted">（2026年11月23日版）</p>
     <ul class="consent">
       <li>このページでは、当院が発行した領収書・診療明細書を、ご本人がLINEから確認・保存できます。</li>
       <li>検査結果は、医師が診察で結果をご説明したあとに表示します。保険診療で行った検査の結果を、診察を受けずに確認するためのサービスではありません。医師の説明を受けずに結果だけを知りたいというご希望には、お応えできません。</li>
+      <li>感染症の検査（HIV・梅毒・肝炎・クラミジアなど）の結果は、医師が確認したうえで、受付でお渡しする確認コードで登録された方にだけ表示します。</li>
       <li>ご本人確認のため、LINEのアカウントを識別する番号と、入力いただいた生年月日を照合に使います。LINEのお名前・プロフィール画像・トーク内容は取得しません。</li>
-      <li>同意いただいた方の領収書・診療明細書は、当院が委託するクラウドサービス（Supabase Inc.／データの保管場所は日本）に保管し、ご本人だけが見られるようにします。</li>
+      <li>同意いただいた方の領収書・診療明細書・検査結果（項目と数値。感染症の検査を含みます）は、当院が委託するクラウドサービス（Supabase Inc.／データの保管場所は日本）に保管し、ご本人だけが見られるようにします。</li>
       <li>不正利用を防ぐため、閲覧の記録を保存します。</li>
       <li>紙の領収書は、これまでどおりお渡しします。</li>
       <li>利用をやめたいときは、この画面の「マイページの利用をやめる」から、または受付にお申し出ください。登録を解除し、掲載した書類を削除します。</li>
@@ -147,6 +247,16 @@
     <p class="muted">もう一度ご利用になりたいときは、受付にお申し出ください。</p>
   </section>
 
+  <section id="lab" hidden>
+    <div class="lbar"><button class="lback" type="button" aria-label="戻る" data-back>‹</button><h1 id="lab-title">検査結果</h1></div>
+    <div id="lab-body"></div>
+  </section>
+
+  <section id="lab-item" hidden>
+    <div class="lbar"><button class="lback" type="button" aria-label="戻る" data-back>‹</button><h1 id="lab-item-title"></h1></div>
+    <div id="lab-item-body"></div>
+  </section>
+
   <section id="error" class="card" hidden><p id="error-text" class="msg err"></p></section>
   <p id="build" class="muted" style="text-align:center;font-size:11px;margin:18px 0 0"></p>
 </main>
@@ -161,6 +271,8 @@
 </div>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=2026-09-16.1"></script>
+<script src="lab_guide.js?v=2026-11-23.1"></script>
+<script src="lab.js?v=2026-11-23.1"></script>
+<script src="app.js?v=2026-11-23.1"></script>
 </body>
 </html>

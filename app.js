@@ -4,6 +4,8 @@
   const $ = (id) => document.getElementById(id);
   let consentVersion = null;
   let codeMode = false;
+  // 画面確認用のデモ (架空データ)。手元のサーバ (localhost) で ?demo=1 のときだけ。LINE にも本番 API にもつながない
+  const DEMO = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("demo");
 
   const LINK_MESSAGES = {
     mismatch: "生年月日が登録内容と一致しませんでした。もう一度ご確認ください。",
@@ -19,11 +21,36 @@
   };
 
   function show(id) {
-    for (const s of ["loading", "consent", "docs", "withdraw", "withdrawn", "error"]) $(s).hidden = s !== id;
+    for (const s of ["loading", "consent", "docs", "lab", "lab-item", "withdraw", "withdrawn", "error"]) $(s).hidden = s !== id;
+    document.body.classList.toggle("in-lab", id === "lab" || id === "lab-item");
   }
   function fail(text) { $("error-text").textContent = text; show("error"); }
 
+  // ---- デモ (lab_demo.json) ------------------------------------------------------
+  let demoData = null;
+  async function demoApi(action, extra) {
+    if (!demoData) demoData = await (await fetch("lab_demo.json", { cache: "no-store" })).json();
+    const reps = demoData.reports;
+    if (action === "documents") {
+      return { documents: reps.map((r) => ({ document_id: r.document_id, patient_id: "demo", relation: "self", kind: "lab",
+        visit_date: r.sample_date, report_date: r.report_date, version: 1, status: "published", is_demo: true })) };
+    }
+    if (action === "lab_report") {
+      const r = reps.find((x) => x.document_id === extra.document_id);
+      if (!r) throw new Error("not_found");
+      const history = {};
+      for (const o of reps) {
+        if (o === r || o.sample_date > r.sample_date) continue;
+        for (const it of o.items) (history[it.name] = history[it.name] || []).push({ sample_date: o.sample_date,
+          value_num: it.value_num, value_text: it.value_text, direction: it.direction, allergen_class: it.allergen_class });
+      }
+      return { report: { ...r, has_pdf: false, history } };
+    }
+    throw new Error("demo_unsupported");
+  }
+
   async function api(action, extra = {}) {
+    if (DEMO) return demoApi(action, extra);
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("no_token");
     const res = await fetch(API, {
@@ -181,7 +208,30 @@
 
   $("vback").addEventListener("click", () => closeViewer(false));
   $("vsave").addEventListener("click", (ev) => openExternal(viewerDocumentId, ev.currentTarget));
-  window.addEventListener("popstate", () => closeViewer(true));
+  window.addEventListener("popstate", (ev) => {
+    if (!$("viewer").hidden) { closeViewer(true); return; }
+    if (window.LabView.onPop(ev.state)) return;
+    if (!$("lab").hidden || !$("lab-item").hidden) show("docs");
+  });
+  for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => history.back());
+
+  // ---- 検査結果を項目ごとに表示 (bead clinic-servers-g5xu) ------------------------------
+  // 項目のデータが取れないとき (API 未対応・値の取込なし) は、これまでどおり報告書の PDF を開く
+  window.LabView.init({ $, show, openPdf: (id, btn, title) => openDocument(id, btn, title) });
+  async function openLab(d, btn, title) {
+    btn.disabled = true;
+    try {
+      const r = await api("lab_report", { document_id: d.document_id });
+      if (!r || !r.report || !Array.isArray(r.report.items) || !r.report.items.length) throw new Error("no_items");
+      window.LabView.open({ has_pdf: true, ...r.report, document_id: d.document_id });
+    } catch (e) {
+      if (e.message === "relogin") return;
+      if (DEMO) { alert("デモ: 表示できませんでした (" + e.message + ")"); return; }
+      btn.disabled = false;
+      openDocument(d.document_id, btn, title);
+      return;
+    } finally { btn.disabled = false; }
+  }
 
   async function loadDocuments() {
     show("loading");
@@ -235,9 +285,15 @@
         const btns = document.createElement("div"); btns.className = "btns";
         const order = Object.keys(kinds);
         ds.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+        const perKind = {}; // 同じ日に同意書が 2 通以上あるときは「同意書1」「同意書2」と番号を付ける
+        for (const d of ds) perKind[d.kind] = (perKind[d.kind] || 0) + 1;
+        const seen = {};
         for (const d of ds) {
-          const btn = document.createElement("button"); btn.textContent = kinds[d.kind];
-          btn.addEventListener("click", () => openDocument(d.document_id, btn, `${kinds[d.kind]}（${fmtDate(date)}）`));
+          seen[d.kind] = (seen[d.kind] || 0) + 1;
+          const label = kinds[d.kind] + (perKind[d.kind] > 1 ? seen[d.kind] : "");
+          const btn = document.createElement("button"); btn.textContent = label;
+          const docTitle = `${label}（${fmtDate(date)}）`;
+          btn.addEventListener("click", () => d.kind === "lab" ? openLab(d, btn, docTitle) : openDocument(d.document_id, btn, docTitle));
           btns.appendChild(btn);
         }
         row.append(left, btns);
@@ -247,7 +303,8 @@
 
     section("検査結果", { lab: "結果" }, "採取日 ", "報告日 ", "表示できる検査結果はありません。");
     section("健診結果", { kenshin: "個人票" }, "受診日 ", null, "表示できる健診結果はありません。");
-    section("領収書・明細書", { receipt: "領収書", meisai: "明細書" }, "", null,
+    // 同意書は本番でまだ配っていない (0008_consent_kind 未適用)。届いている人にだけ見出しに出す
+    section(published.some((d) => d.kind === "consent") ? "領収書・明細書・同意書" : "領収書・明細書", { receipt: "領収書", meisai: "明細書", consent: "同意書" }, "", null,
             "表示できる書類はまだありません。登録直後は、準備ができるまで少しお待ちください。");
     show("docs");
   }
@@ -288,7 +345,7 @@
     } finally { updateWithdrawButton(); }
   }
 
-  $("build").textContent = "画面の版 2026-09-16.1";
+  $("build").textContent = "画面の版 2026-11-23.1" + (DEMO ? "（デモ）" : "");
   $("withdraw-open").addEventListener("click", openWithdraw);
   $("withdraw-cancel").addEventListener("click", () => { show("docs"); });
   $("w-agree").addEventListener("change", updateWithdrawButton);
@@ -296,6 +353,10 @@
   $("withdraw-btn").addEventListener("click", withdraw);
 
   (async () => {
+    if (DEMO) {
+      try { await loadDocuments(); } catch (e) { fail("デモデータを読み込めませんでした: " + e.message); }
+      return;
+    }
     try {
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn()) { liff.login(); return; }
